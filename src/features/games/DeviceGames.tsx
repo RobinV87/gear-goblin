@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Plus, X } from 'lucide-react'
+import { liveQuery } from 'dexie'
 import { deviceRepository } from '../../services/deviceRepository'
 import type { Device } from '../devices/model'
 import type { Game, GameInput } from './model'
@@ -11,6 +12,11 @@ function GameForm({ game, deviceId, devices, close }: {
   close: () => void
 }) {
   const [form, setForm] = useState<GameInput>(game ?? { title: '', system: '', deviceIds: [deviceId] })
+  const [storage, setStorage] = useState<Awaited<ReturnType<typeof deviceRepository.listRecords>>>([])
+  useEffect(() => {
+    const subscription = liveQuery(() => deviceRepository.listRecords()).subscribe({ next: setStorage })
+    return () => subscription.unsubscribe()
+  }, [])
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const dialogRef = useRef<HTMLDialogElement>(null)
@@ -60,11 +66,24 @@ function GameForm({ game, deviceId, devices, close }: {
               setForm(current => ({
                 ...current,
                 deviceIds: checked ? [...current.deviceIds, device.id] : current.deviceIds.filter(id => id !== device.id),
+                storageIds: checked ? current.storageIds : (current.storageIds ?? []).filter(id => !storage.some(record => record.id === id && record.deviceId === device.id)),
               }))
             }} />
             {device.nickname ? `${device.nickname} · ` : ''}{device.manufacturer} {device.model}
           </label>)}
         </fieldset>
+        {storage.filter(record => record.kind === 'storage' && form.deviceIds.includes(record.deviceId)).length > 0 && <fieldset className="game-handhelds">
+          <legend>SD cards</legend>
+          {storage.filter(record => record.kind === 'storage' && form.deviceIds.includes(record.deviceId)).map(record => <label key={record.id}>
+            <input type="checkbox" checked={(form.storageIds ?? []).includes(record.id)} onChange={event => {
+              const checked = event.currentTarget.checked
+              setForm(current => ({ ...current, storageIds: checked
+                ? [...(current.storageIds ?? []), record.id]
+                : (current.storageIds ?? []).filter(id => id !== record.id) }))
+            }} />
+            {devices.find(device => device.id === record.deviceId)?.nickname || devices.find(device => device.id === record.deviceId)?.model} · {record.name}
+          </label>)}
+        </fieldset>}
         {error && <p className="error" role="alert">{error}</p>}
         <div className="actions">
           <button className="secondary" type="button" disabled={saving} onClick={close}>Cancel</button>

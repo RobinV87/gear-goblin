@@ -2,6 +2,7 @@ export interface GameInput {
   title: string
   system: string
   deviceIds: string[]
+  storageIds?: string[]
 }
 
 export interface Game extends GameInput {

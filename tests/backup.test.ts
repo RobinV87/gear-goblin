@@ -109,3 +109,15 @@ it('round-trips shared games and rejects a game assigned to a missing handheld',
   files['manifest.json'] = strToU8(JSON.stringify(manifest))
   expect(() => readBackup(zipSync(files, { level: 0 }))).toThrow()
 })
+
+it('keeps SD card assignments through backup and removes them when a card is deleted', async () => {
+  const repo = new BrowserDeviceRepository(crypto.randomUUID())
+  const device = await repo.create(input)
+  await repo.saveRecord(device.id, { ...newWorkshopInput('storage'), name: 'TF2' })
+  const card = (await repo.listRecords(device.id))[0]
+  await repo.saveGame({ title: 'Metroid Fusion', system: 'GBA', deviceIds: [device.id], storageIds: [card.id] })
+  const restored = readBackup(createBackup(await repo.snapshot()))
+  expect(restored.games[0].storageIds).toEqual([card.id])
+  await repo.deleteRecord(card.id)
+  expect((await repo.listGames())[0].storageIds).toEqual([])
+})

@@ -50,6 +50,13 @@ export class BrowserDeviceRepository implements DeviceRepository {
         if (deviceIds.length) await this.db.games.update(game.id, { deviceIds })
         else await this.db.games.delete(game.id)
       }
+      const removed = await this.db.records.where('deviceId').equals(id).toArray()
+      const removedIds = new Set(removed.map(record => record.id))
+      for (const game of await this.db.games.toArray()) {
+        if (game.storageIds?.some(storageId => removedIds.has(storageId))) {
+          await this.db.games.update(game.id, { storageIds: game.storageIds.filter(storageId => !removedIds.has(storageId)) })
+        }
+      }
       await this.db.records.where('deviceId').equals(id).delete()
       await this.db.images.delete(id)
       await this.db.devices.delete(id)
@@ -70,7 +77,15 @@ export class BrowserDeviceRepository implements DeviceRepository {
       } else await this.db.records.add({ ...input, name: input.name.trim(), deviceId, id: crypto.randomUUID(), createdAt: new Date().toISOString() })
     })
   }
-  async deleteRecord(id: string) { await this.db.records.delete(id) }
+  async deleteRecord(id: string) {
+    await this.db.transaction('rw', this.db.records, this.db.games, async () => {
+      const games = await this.db.games.toArray()
+      for (const game of games) {
+        if (game.storageIds?.includes(id)) await this.db.games.update(game.id, { storageIds: game.storageIds.filter(storageId => storageId !== id) })
+      }
+      await this.db.records.delete(id)
+    })
+  }
   async copySetup(sourceId: string, targetId: string) {
     if (sourceId === targetId) throw new Error('Choose a different handheld.')
     await this.db.transaction('rw', this.db.devices, this.db.records, async () => {
@@ -117,7 +132,10 @@ export class BrowserDeviceRepository implements DeviceRepository {
       throw new Error('Enter a title and system, and choose at least one handheld.')
     }
 
-    await this.db.transaction('rw', this.db.devices, this.db.games, async () => {
+    await this.db.transaction('rw', this.db.devices, this.db.games, this.db.records, async () => {
+      const storageIds = [...new Set(input.storageIds ?? [])]
+      const storage = await this.db.records.bulkGet(storageIds)
+      if (storage.some(record => !record || record.kind !== 'storage' || !deviceIds.includes(record.deviceId))) throw new Error('Choose storage belonging to a selected handheld.')
       const devices = await this.db.devices.bulkGet(deviceIds)
       if (devices.some(device => !device)) throw new Error('A selected handheld no longer exists.')
       if (id && !(await this.db.games.get(id))) throw new Error('This game no longer exists.')
@@ -128,9 +146,10 @@ export class BrowserDeviceRepository implements DeviceRepository {
         if (id) throw new Error('A game with this title and system already exists.')
         await this.db.games.update(duplicate.id, {
           deviceIds: [...new Set([...duplicate.deviceIds, ...deviceIds])],
+          storageIds: [...new Set([...(duplicate.storageIds ?? []), ...storageIds])],
         })
       } else {
-        await this.db.games.put({ id: id ?? crypto.randomUUID(), title, system, deviceIds })
+        await this.db.games.put({ id: id ?? crypto.randomUUID(), title, system, deviceIds, storageIds })
       }
     })
   }

@@ -18,6 +18,7 @@ const game = z.object({
   title: z.string().max(160).refine(value => Boolean(value.trim())),
   system: z.string().max(120).refine(value => Boolean(value.trim())),
   deviceIds: z.array(uuid).min(1).max(10000),
+  storageIds: z.array(uuid).max(10000).optional(),
 }).strict()
 const manifest = z.object({ format: z.literal('gear-goblin-backup'), version: z.union([z.literal(1), z.literal(2), z.literal(3)]), exportedAt: timestamp, devices: z.array(device).max(10000), records: z.array(record).max(100000), images: z.array(image).max(10000), games: z.array(game).max(100000).optional() }).strict()
 
@@ -90,6 +91,12 @@ export function readBackup(data: Uint8Array): CollectionSnapshot {
           game.deviceIds.some(deviceId => !ids.has(deviceId)))) {
       throw new Error('Duplicate or orphaned games.')
     }
+    const storageById = new Map(parsed.records.filter(record => record.kind === 'storage').map(record => [record.id, record]))
+    if (games.some(game => new Set(game.storageIds ?? []).size !== (game.storageIds ?? []).length ||
+      (game.storageIds ?? []).some(id => {
+        const storage = storageById.get(id)
+        return !storage || !game.deviceIds.includes(storage.deviceId)
+      }))) throw new Error('Invalid storage assignments.')
     const expected = new Set(['manifest.json', ...parsed.images.map(i => i.path)])
     if (expected.size !== paths.size || [...paths].some(path => !expected.has(path))) throw new Error('Unexpected archive contents.')
     const images: DeviceImage[] = parsed.images.map(i => {
