@@ -1,3 +1,4 @@
+import { liveQuery } from 'dexie'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Plus, X } from 'lucide-react'
 import { deviceRepository } from '../../services/deviceRepository'
@@ -101,6 +102,11 @@ function RecordForm({ kind, record, close, save }: {
 }
 
 export function Workshop({ deviceId, kind, setupRevision }: { deviceId: string; kind?: RecordKind; setupRevision?: number }) {
+  const [games, setGames] = useState<Awaited<ReturnType<typeof deviceRepository.listGames>>>([])
+  useEffect(() => {
+    const subscription = liveQuery(() => deviceRepository.listGames()).subscribe({ next: setGames })
+    return () => subscription.unsubscribe()
+  }, [])
   const [records, setRecords] = useState<WorkshopRecord[] | null>(null)
   const [editing, setEditing] = useState<{ kind: RecordKind; record?: WorkshopRecord } | null>(null)
   const [error, setError] = useState('')
@@ -163,6 +169,12 @@ export function Workshop({ deviceId, kind, setupRevision }: { deviceId: string; 
                         {record.followUpDate && <p>Follow-up: {record.followUpDate}</p>}
                         {record.previousFirmware && <p>Previous firmware: {record.previousFirmware}</p>}
                         {record.notes && <p className="notes">{record.notes}</p>}
+                        {category === 'storage' && <div className="storage-games">
+                          <strong>Games</strong>
+                          {games.filter(game => game.storageIds?.includes(record.id)).length
+                            ? <ul>{games.filter(game => game.storageIds?.includes(record.id)).map(game => <li key={game.id}>{game.title} · {game.system}</li>)}</ul>
+                            : <p>No games assigned. Add a game from the handheld card and select this SD card.</p>}
+                        </div>}
                         <div className="workshop-entry-actions">
                           <button aria-label={`Edit ${record.name}`} onClick={() => setEditing({ kind: category, record })}>Edit</button>
                           <button aria-label={`Delete ${record.name}`} onClick={() => void remove(record)}>Delete</button>
@@ -190,22 +202,23 @@ export function WorkshopPage({ devices, kind, loading }: {
   kind: 'firmware' | 'storage'
   loading: boolean
 }) {
-  const [deviceId, setDeviceId] = useState('')
-  const selected = devices.find(device => device.id === deviceId) ?? devices[0]
+  const [deviceId, setDeviceId] = useState(kind === 'storage' ? '' : devices[0]?.id ?? '')
+  const selected = devices.find(device => device.id === deviceId)
   if (loading) return <p>Loading your collection…</p>
-  if (!selected) return <p>Add a handheld to your collection to start tracking {kind}.</p>
+  if (!selected && kind !== 'storage') return <p>Add a handheld to your collection to start tracking {kind}.</p>
 
   return (
     <div className="workshop-page">
       <label>
         Handheld
-        <select value={selected.id} onChange={event => setDeviceId(event.target.value)}>
+        <select value={selected?.id ?? ''} onChange={event => setDeviceId(event.target.value)}>
+          {kind === 'storage' && <option value="">Unassigned SD cards</option>}
           {devices.map(device => <option value={device.id} key={device.id}>
             {device.nickname ? `${device.nickname} · ` : ''}{device.manufacturer} {device.model}
           </option>)}
         </select>
       </label>
-      <Workshop key={selected.id} deviceId={selected.id} kind={kind} />
+      <Workshop key={selected?.id ?? 'unassigned'} deviceId={selected?.id ?? ''} kind={kind} />
     </div>
   )
 }
