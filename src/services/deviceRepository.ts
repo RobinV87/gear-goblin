@@ -63,13 +63,13 @@ export class BrowserDeviceRepository implements DeviceRepository {
     })
   }
   async listRecords(deviceId?: string) {
-    const records = deviceId ? await this.db.records.where('deviceId').equals(deviceId).toArray() : await this.db.records.toArray()
+    const records = deviceId !== undefined ? await this.db.records.where('deviceId').equals(deviceId).toArray() : await this.db.records.toArray()
     return records.sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
   }
   async saveRecord(deviceId: string, input: WorkshopInput, id?: string) {
     if (!input.name.trim()) throw new Error('Name is required.')
     await this.db.transaction('rw', this.db.devices, this.db.records, async () => {
-      if (!await this.db.devices.get(deviceId)) throw new Error('Device no longer exists.')
+      if (deviceId ? !await this.db.devices.get(deviceId) : input.kind !== 'storage') throw new Error('Device no longer exists.')
       if (id) {
         const existing = await this.db.records.get(id)
         if (!existing || existing.deviceId !== deviceId || existing.kind !== input.kind) throw new Error('Record no longer exists.')
@@ -135,7 +135,7 @@ export class BrowserDeviceRepository implements DeviceRepository {
     await this.db.transaction('rw', this.db.devices, this.db.games, this.db.records, async () => {
       const storageIds = [...new Set(input.storageIds ?? [])]
       const storage = await this.db.records.bulkGet(storageIds)
-      if (storage.some(record => !record || record.kind !== 'storage' || !deviceIds.includes(record.deviceId))) throw new Error('Choose storage belonging to a selected handheld.')
+      if (storage.some(record => !record || record.kind !== 'storage' || (record.deviceId !== '' && !deviceIds.includes(record.deviceId)))) throw new Error('Choose storage belonging to a selected handheld.')
       const devices = await this.db.devices.bulkGet(deviceIds)
       if (devices.some(device => !device)) throw new Error('A selected handheld no longer exists.')
       if (id && !(await this.db.games.get(id))) throw new Error('This game no longer exists.')

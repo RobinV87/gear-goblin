@@ -202,22 +202,23 @@ export function WorkshopPage({ devices, kind, loading }: {
   kind: 'firmware' | 'storage'
   loading: boolean
 }) {
-  const [deviceId, setDeviceId] = useState('')
-  const selected = devices.find(device => device.id === deviceId) ?? devices[0]
+  const [deviceId, setDeviceId] = useState(kind === 'storage' ? '' : devices[0]?.id ?? '')
+  const selected = devices.find(device => device.id === deviceId)
   if (loading) return <p>Loading your collection…</p>
-  if (!selected) return <p>Add a handheld to your collection to start tracking {kind}.</p>
+  if (!selected && kind !== 'storage') return <p>Add a handheld to your collection to start tracking {kind}.</p>
 
   return (
     <div className="workshop-page">
       <label>
         Handheld
-        <select value={selected.id} onChange={event => setDeviceId(event.target.value)}>
+        <select value={selected?.id ?? ''} onChange={event => setDeviceId(event.target.value)}>
+          {kind === 'storage' && <option value="">Unassigned SD cards</option>}
           {devices.map(device => <option value={device.id} key={device.id}>
             {device.nickname ? `${device.nickname} · ` : ''}{device.manufacturer} {device.model}
           </option>)}
         </select>
       </label>
-      <Workshop key={selected.id} deviceId={selected.id} kind={kind} />
+      <Workshop key={selected?.id ?? 'unassigned'} deviceId={selected?.id ?? ''} kind={kind} />
     </div>
   )
 }

@@ -11,7 +11,7 @@ const text = z.string().max(5000)
 const timestamp = z.iso.datetime({ offset: true })
 const calendarDate = z.union([z.literal(''), z.iso.date()])
 const device = z.object({ id: uuid, manufacturer: text.refine(value => value.trim().length > 0), model: text.refine(value => value.trim().length > 0), nickname: text, variant: text, notes: text, purchaseDate: calendarDate.optional(), createdAt: timestamp, updatedAt: timestamp }).strict()
-const record = z.object({ id: uuid, deviceId: uuid, kind: z.enum(['firmware','storage','accessory','modification','maintenance']), name: text.refine(value => value.trim().length > 0), version: text, date: calendarDate, previousFirmware: text, succeeded: z.boolean(), capacity: text, purpose: text, notes: text, followUpDate: calendarDate.optional(), createdAt: timestamp }).strict()
+const record = z.object({ id: uuid, deviceId: z.union([uuid, z.literal('')]), kind: z.enum(['firmware','storage','accessory','modification','maintenance']), name: text.refine(value => value.trim().length > 0), version: text, date: calendarDate, previousFirmware: text, succeeded: z.boolean(), capacity: text, purpose: text, notes: text, followUpDate: calendarDate.optional(), createdAt: timestamp }).strict()
 const image = z.object({ deviceId: uuid, mime: z.enum(['image/jpeg','image/png','image/webp']), path: z.string().max(100) }).strict()
 const game = z.object({
   id: uuid,
@@ -81,7 +81,7 @@ export function readBackup(data: Uint8Array): CollectionSnapshot {
       throw new Error('Unsupported version 1 entry.')
     }
     const ids = new Set(parsed.devices.map(d => d.id)), recordIds = new Set(parsed.records.map(r => r.id)), imageIds = new Set(parsed.images.map(i => i.deviceId))
-    if (ids.size !== parsed.devices.length || recordIds.size !== parsed.records.length || imageIds.size !== parsed.images.length || parsed.records.some(r => !ids.has(r.deviceId)) || parsed.images.some(i => !ids.has(i.deviceId))) throw new Error('Duplicate or orphaned records.')
+    if (ids.size !== parsed.devices.length || recordIds.size !== parsed.records.length || imageIds.size !== parsed.images.length || parsed.records.some(r => r.deviceId === '' ? r.kind !== 'storage' : !ids.has(r.deviceId)) || parsed.images.some(i => !ids.has(i.deviceId))) throw new Error('Duplicate or orphaned records.')
     if ((parsed.version === 3) !== (parsed.games !== undefined)) throw new Error('Invalid games data.')
     const games = parsed.games ?? []
     const gameIds = new Set(games.map(game => game.id))
@@ -95,7 +95,7 @@ export function readBackup(data: Uint8Array): CollectionSnapshot {
     if (games.some(game => new Set(game.storageIds ?? []).size !== (game.storageIds ?? []).length ||
       (game.storageIds ?? []).some(id => {
         const storage = storageById.get(id)
-        return !storage || !game.deviceIds.includes(storage.deviceId)
+        return !storage || (storage.deviceId !== '' && !game.deviceIds.includes(storage.deviceId))
       }))) throw new Error('Invalid storage assignments.')
     const expected = new Set(['manifest.json', ...parsed.images.map(i => i.path)])
     if (expected.size !== paths.size || [...paths].some(path => !expected.has(path))) throw new Error('Unexpected archive contents.')

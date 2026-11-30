@@ -121,3 +121,13 @@ it('keeps SD card assignments through backup and removes them when a card is del
   await repo.deleteRecord(card.id)
   expect((await repo.listGames())[0].storageIds).toEqual([])
 })
+
+it('preserves unassigned SD cards and their game assignments in backups', async () => {
+  const repo = new BrowserDeviceRepository(crypto.randomUUID())
+  const device = await repo.create(input)
+  await repo.saveRecord('', { ...newWorkshopInput('storage'), name: 'Spare card' })
+  const card = (await repo.listRecords(''))[0]
+  await repo.saveGame({ title: 'Metroid', system: 'GBA', deviceIds: [device.id], storageIds: [card.id] })
+  expect(readBackup(createBackup(await repo.snapshot())).records[0].deviceId).toBe('')
+  expect(readBackup(createBackup(await repo.snapshot())).games[0].storageIds).toEqual([card.id])
+})

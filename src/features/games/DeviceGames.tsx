@@ -72,16 +72,16 @@ function GameForm({ game, deviceId, devices, close }: {
             {device.nickname ? `${device.nickname} · ` : ''}{device.manufacturer} {device.model}
           </label>)}
         </fieldset>
-        {storage.filter(record => record.kind === 'storage' && form.deviceIds.includes(record.deviceId)).length > 0 && <fieldset className="game-handhelds">
+        {storage.filter(record => record.kind === 'storage' && (!record.deviceId || form.deviceIds.includes(record.deviceId))).length > 0 && <fieldset className="game-handhelds">
           <legend>SD cards</legend>
-          {storage.filter(record => record.kind === 'storage' && form.deviceIds.includes(record.deviceId)).map(record => <label key={record.id}>
+          {storage.filter(record => record.kind === 'storage' && (!record.deviceId || form.deviceIds.includes(record.deviceId))).map(record => <label key={record.id}>
             <input type="checkbox" checked={(form.storageIds ?? []).includes(record.id)} onChange={event => {
               const checked = event.currentTarget.checked
               setForm(current => ({ ...current, storageIds: checked
                 ? [...(current.storageIds ?? []), record.id]
                 : (current.storageIds ?? []).filter(id => id !== record.id) }))
             }} />
-            {devices.find(device => device.id === record.deviceId)?.nickname || devices.find(device => device.id === record.deviceId)?.model} · {record.name}
+            {devices.find(device => device.id === record.deviceId)?.nickname || devices.find(device => device.id === record.deviceId)?.model || 'Unassigned'} · {record.name}
           </label>)}
         </fieldset>}
         {error && <p className="error" role="alert">{error}</p>}
