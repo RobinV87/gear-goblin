@@ -1,10 +1,11 @@
 import { App as NativeApp } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { Boxes, Home, ChevronRight, Gamepad2, HardDrive, Plus, Settings, Wrench, LayoutGrid, List, X } from 'lucide-react'
+import { Boxes, Home, Scale, ChevronRight, Gamepad2, HardDrive, Plus, Settings, Wrench, LayoutGrid, List, X } from 'lucide-react'
 import { BackupSettings } from '../features/backup/BackupSettings'
 import { CollectionFilters } from '../features/devices/CollectionFilters'
 import { filterDevices, normalizedSearch, useFirmwareRecords, useGames } from '../features/devices/collectionSearch'
+import { HardwareComparison } from '../features/devices/HardwareComparison'
 import { DeviceDetails } from '../features/devices/DeviceDetails'
 import { ModelSpecifications } from '../features/devices/ModelSpecifications'
 import { SuggestedField } from '../features/devices/SuggestedField'
@@ -14,8 +15,8 @@ import { AndroidUpdateSettings } from '../features/updates/AndroidUpdateSettings
 import { WorkshopPage } from '../features/workshop/Workshop'
 import { deviceRepository } from '../services/deviceRepository'
 
-type Section = 'Home' | 'Collection' | 'Devices' | 'Firmware' | 'Storage' | 'Settings'
-const sections: { name: Section; icon: typeof Boxes }[] = [{ name: 'Home', icon: Home }, { name: 'Collection', icon: Boxes }, { name: 'Firmware', icon: Wrench }, { name: 'Storage', icon: HardDrive }, { name: 'Settings', icon: Settings }]
+type Section = 'Home' | 'Collection' | 'Devices' | 'Compare' | 'Firmware' | 'Storage' | 'Settings'
+const sections: { name: Section; icon: typeof Boxes }[] = [{ name: 'Home', icon: Home }, { name: 'Collection', icon: Boxes }, { name: 'Compare', icon: Scale }, { name: 'Firmware', icon: Wrench }, { name: 'Storage', icon: HardDrive }, { name: 'Settings', icon: Settings }]
 const empty: DeviceInput = { manufacturer: '', model: '', nickname: '', variant: '', notes: '' }
 function Goblin() { return <svg className="goblin" viewBox="0 0 100 100" aria-hidden="true"><path fill="#90a67c" d="M25 36 5 22l9 30c-2 25 14 38 36 38s38-13 36-38l9-30-20 14C62 24 38 24 25 36Z"/><path fill="#29352a" d="M28 52c5-5 12-5 17 0l-3 8-11-1zm27 0c5-5 12-5 17 0l-3 7-11 1z"/><path d="M40 72q10 7 20 0" fill="none" stroke="#29352a" strokeWidth="4" strokeLinecap="round"/></svg> }
 function DeviceForm({ device, close, saved }: { device: Device | null; close: () => void; saved: () => Promise<void> }) {
@@ -126,7 +127,7 @@ export default function App() {
     </span>
     <ChevronRight className="device-card-arrow" size={20} aria-hidden="true" />
   </button>
-</article>)}</div>}</> : <><span className="eyebrow">THE GARAGE</span><h1>{section}<span className="orange">.</span></h1>{section === 'Settings' ? <><BackupSettings refresh={refresh} />{Capacitor.getPlatform() === 'android' && <AndroidUpdateSettings />}<div className="placeholder"><h2>About Gear Goblin</h2><p>Your handheld hoard, organized. Your collection stays on this device; no account or online service is required.</p><p>Milestone 1C</p></div></> : <WorkshopPage key={section} devices={devices} loading={loading} kind={section === 'Firmware' ? 'firmware' : 'storage'} />}</>}</div></main><nav className="mobile-nav" aria-label="Main navigation">{sections.map(({ name, icon: Icon }) => <button key={name} className={section === name ? 'selected' : ''} aria-current={section === name ? 'page' : undefined} onClick={() => setSection(name)}><Icon size={20}/><span>{name}</span></button>)}</nav>{selectedDevice && editing === undefined && (
+</article>)}</div>}</> : <><span className="eyebrow">THE GARAGE</span><h1>{section}<span className="orange">.</span></h1>{section === 'Compare' ? <HardwareComparison devices={devices} /> : section === 'Settings' ? <><BackupSettings refresh={refresh} />{Capacitor.getPlatform() === 'android' && <AndroidUpdateSettings />}<div className="placeholder"><h2>About Gear Goblin</h2><p>Your handheld hoard, organized. Your collection stays on this device; no account or online service is required.</p><p>Milestone 1C</p></div></> : <WorkshopPage key={section} devices={devices} loading={loading} kind={section === 'Firmware' ? 'firmware' : 'storage'} />}</>}</div></main><nav className="mobile-nav" aria-label="Main navigation">{sections.map(({ name, icon: Icon }) => <button key={name} className={section === name ? 'selected' : ''} aria-current={section === name ? 'page' : undefined} onClick={() => setSection(name)}><Icon size={20}/><span>{name}</span></button>)}</nav>{selectedDevice && editing === undefined && (
   <DeviceDetails
     device={selectedDevice}
     devices={devices}
