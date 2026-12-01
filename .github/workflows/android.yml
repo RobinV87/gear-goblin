@@ -89,6 +89,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           build=$((GITHUB_RUN_NUMBER + 1))
-          gh release create "android-build-$build" Gear-Goblin-Android.apk \
+          zip -j Gear-Goblin-Android.zip Gear-Goblin-Android.apk
+          gh release create "android-build-$build" Gear-Goblin-Android.apk Gear-Goblin-Android.zip \
             --target "$GITHUB_SHA" --prerelease --title "Gear Goblin Android build $build" \
             --notes "Install the APK on your Android phone. This is a sideload preview."
