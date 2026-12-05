@@ -24,13 +24,30 @@ android {
     }
 }
 
+def engineToken = providers.environmentVariable("GOBLIN_ENGINE_TOKEN").orNull
+def engineActor = providers.environmentVariable("GOBLIN_ENGINE_USER").orElse(providers.environmentVariable("GITHUB_ACTOR")).orNull
+def engineEnabled = engineToken != null && engineActor != null
+
 repositories {
+    if (engineEnabled) {
+        maven {
+            url = uri("https://maven.pkg.github.com/robinv87/goblinengine")
+            credentials {
+                username = engineActor
+                password = engineToken
+            }
+            content { includeGroup("com.goblinengine") }
+        }
+    }
     flatDir{
         dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
     }
 }
 
 dependencies {
+    if (engineEnabled) {
+        implementation "com.goblinengine:goblinengine-core:0.3.2"
+    }
     implementation fileTree(include: ['*.jar'], dir: 'libs')
     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"

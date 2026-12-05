@@ -46,6 +46,12 @@ public class BackupSavePlugin extends Plugin {
         }
 
         execute(() -> {
+            try {
+                EngineBackupGuard.validate(stagedFile(call.getString("staged")));
+            } catch (IOException | RuntimeException error) {
+                call.reject("Backup validation failed.");
+                return;
+            }
             try (
                 FileInputStream input = new FileInputStream(stagedFile(call.getString("staged")));
                 OutputStream output = getContext().getContentResolver().openOutputStream(destination, "wt")

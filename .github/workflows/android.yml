@@ -61,6 +61,9 @@ jobs:
           fi
       - run: ./gradlew --no-daemon "-PgearBuildNumber=$((GITHUB_RUN_NUMBER + 1))" assembleDebug
         working-directory: android
+        env:
+          GOBLIN_ENGINE_TOKEN: ${{ secrets.GOBLIN_ENGINE_TOKEN }}
+          GOBLIN_ENGINE_USER: ${{ vars.GOBLIN_ENGINE_USER || github.repository_owner }}
       - name: Verify APK signature
         run: |
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk
